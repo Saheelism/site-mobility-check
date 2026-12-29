@@ -6,7 +6,7 @@ on:
       date: { description: 'Service day (YYYYMMDD, a normal working day)', default: '20270113' }
   push:
     branches: [main]
-    paths: ['pipeline/**', '.github/workflows/data.yml']
+    paths: ['pipeline/timetable.py', 'pipeline/places.py']
 permissions: { contents: write }
 jobs:
   data:
