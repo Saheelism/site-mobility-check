@@ -1,0 +1,21 @@
+# Temporary: reads the official source documents so that their tables can be checked by hand.
+name: Read sources
+on:
+  push:
+    branches: [read-sources]
+permissions: { contents: read }
+jobs:
+  read:
+    runs-on: ubuntu-latest
+    steps:
+      - run: sudo apt-get install -y -qq poppler-utils >/dev/null
+      - run: |
+          get() { echo "@@@@ $1"; curl -fsSL -A "Mozilla/5.0 (site-mobility-check; github.com/Saheelism)" -o f.pdf "$2" && pdftotext -layout ${3:-} f.pdf - | grep -vE '^\s*$' || echo FAILED; }
+          get stellplatz https://stadt.muenchen.de/rathaus/stadtrecht/vorschrift/926.pdf
+          get rad https://stadt.muenchen.de/rathaus/stadtrecht/vorschrift/958.pdf
+          get srvbezirk https://muenchenunterwegs.de/content/3536/download/srv-munchen-stadtbezirksubersicht.pdf
+          get haushalte https://stadt.muenchen.de/dam/jcr:9502ebfc-1f83-49d7-a617-e9406339aa6f/jt240153.pdf
+          get pkw https://stadt.muenchen.de/dam/jcr:08c1aecc-5191-4824-9f80-1c8c381c47e1/jt250705.pdf
+          get atlas https://stadt.muenchen.de/dam/jcr:7aa34193-f9d5-417a-9201-885a55ec20d8/LHM_Wohnungsbauatlas_2025.pdf "-f 12 -l 16"
+          get srv https://risi.muenchen.de/risi/dokument/v/9307363 "-f 14 -l 28"
+          get reduktion https://risi.muenchen.de/risi/dokument/v/9203444
