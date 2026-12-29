@@ -15,12 +15,15 @@ jobs:
     env: { DATE: "${{ inputs.date || '20270113' }}", AGENT: 'site-mobility-check (https://github.com/Saheelism/site-mobility-check)' }
     steps:
       - uses: actions/checkout@v4
+        with: { fetch-depth: 2 }
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
       - run: pip install -q pandas shapely
       - run: mkdir -p data raw && curl -fsSL -A "$AGENT" -o raw/gtfs.zip https://www.mvv-muenchen.de/fileadmin/mediapool/developer/opendata/gesamt_gtfs.zip && unzip -q raw/gtfs.zip -d raw/gtfs
       - run: python pipeline/timetable.py raw/gtfs data "$DATE"
-      - run: python -u pipeline/places.py data
+      # OpenStreetMap is only asked when started by hand or when its script changes
+      - run: |
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] || git diff --name-only HEAD~1 | grep -q places.py; then python -u pipeline/places.py data; fi
       - run: |
           ls -la data
           git config user.name 'github-actions[bot]' && git config user.email '41898282+github-actions[bot]@users.noreply.github.com'

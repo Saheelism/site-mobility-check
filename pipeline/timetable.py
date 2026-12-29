@@ -1,7 +1,8 @@
 """Stops with their weekday service, from the MVV timetable (GTFS).
 
 One row per station and kind of transport (rail = U-Bahn, S-Bahn and regional trains; tram; bus):
-position, lines, departures 06:00-20:00 and 20:00-24:00 on one normal working day.
+position, lines, calls 06:00-20:00 and 20:00-24:00 in both directions on one normal working day
+(trips that end here count as well, otherwise end stations would seem to have half the service).
 """
 import json
 import re
@@ -44,11 +45,9 @@ def main(gtfs: Path, out: Path, date: str):
     routes["kind"] = [kind(t, n) for t, n in zip(routes.route_type, routes.line)]
     trips = trips.merge(routes[["route_id", "line", "kind"]], on="route_id").set_index("trip_id")[["line", "kind"]]
     ids, keep, parts = set(trips.index), set(s.stop_id), []
-    for c in pd.read_csv(gtfs / "stop_times.txt", dtype=str, usecols=["trip_id", "departure_time", "stop_id", "stop_sequence"], chunksize=1_000_000):
+    for c in pd.read_csv(gtfs / "stop_times.txt", dtype=str, usecols=["trip_id", "departure_time", "stop_id"], chunksize=1_000_000):
         parts.append(c[c.trip_id.isin(ids)])
     st = pd.concat(parts)
-    st["seq"] = st.stop_sequence.astype(int)
-    st = st[st.seq < st.groupby("trip_id").seq.transform("max")]  # the last stop of a trip has no departure
     st = st[st.stop_id.isin(keep)].merge(s[["stop_id", "station", "lat", "lon"]], on="stop_id").join(trips, on="trip_id")
     p = st.departure_time.str.split(":", expand=True).astype(int)
     st["min"] = p[0] * 60 + p[1]
