@@ -35,7 +35,7 @@ button.primary:hover { background: #0d2c26; }
 #mapside { position: relative; height: 62svh; background: #dfe6e4; }
 .placed #mapside { height: 44svh; }
 #map { position: absolute; inset: 0; }
-.nomap #mapside { height: 4.5rem; background: var(--ink); }
+.nomap #mapside, .nomap.placed #mapside { height: 4.5rem; background: var(--ink); }
 .maplibregl-map { font: inherit; }
 .maplibregl-ctrl-group button { min-height: 0; border: 0; border-radius: 0; padding: 0; width: 40px; height: 40px; }
 .pin { width: 44px; height: 44px; cursor: grab; display: grid; place-items: center; }
@@ -61,7 +61,7 @@ button.primary:hover { background: #0d2c26; }
 #notice button { margin-left: .5rem; }
 #uses { margin-bottom: 1.5rem; }
 .use { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: .75rem; align-items: center; padding: .5rem 0; border-top: 1px solid var(--line); }
-.use label { line-height: 1.3; hyphens: auto; overflow-wrap: break-word; grid-row: 1 / 3; }
+.use label { line-height: 1.3; overflow-wrap: anywhere; grid-row: 1 / 3; }
 .use label small { display: block; }
 .unit { font-size: .875rem; color: var(--soft); text-align: center; line-height: 1.3; }
 .num { display: flex; }
@@ -100,7 +100,7 @@ table { width: 100%; border-collapse: collapse; margin-top: .75rem; font-variant
 caption { text-align: left; font-weight: 600; padding-bottom: .25rem; }
 th, td { text-align: right; padding: .5rem 0 .5rem .625rem; border-top: 1px solid var(--fine); vertical-align: top; font-weight: 400; }
 thead th { font-size: .875rem; color: var(--soft); border-top: 0; vertical-align: bottom; }
-th:first-child { text-align: left; padding-left: 0; hyphens: auto; }
+th:first-child { text-align: left; padding-left: 0; overflow-wrap: break-word; }
 td small { display: block; }
 tfoot th, tfoot td { border-top: 1.5px solid var(--ink); font-weight: 600; }
 .note { margin-top: .75rem; }
@@ -165,11 +165,11 @@ details[open] > summary { margin-bottom: .5rem; }
 #bar b { display: block; font: 600 1.5rem/1.1 'Barlow Condensed', sans-serif; }
 #bar span + span:not(.sr) { border-left: 1px solid #ffffff40; }
 
-@media (max-width: 360px) { th, td { padding-left: .375rem; } td small { font-size: .8125rem; } #panel { padding-inline: .75rem; } #sheet > section, #sheet > details, #sheet > .assume { padding-inline: .75rem; } .num input { width: 3.75rem; } .num button { width: 40px; } #bar { font-size: .75rem; } .stops li { grid-template-columns: 2.75rem 1fr auto; gap: .5rem; } }
+@media (max-width: 360px) { table { font-size: .9375rem; } th, td { padding-left: .3125rem; } thead th, td small { font-size: .75rem; } #panel { padding-inline: .75rem; } #sheet > section, #sheet > details, #sheet > .assume { padding-inline: .75rem; } .num input { width: 3.75rem; } .num button { width: 40px; } #bar { font-size: .75rem; } .stops li { grid-template-columns: 2.75rem 1fr auto; gap: .5rem; } }
 @media (min-width: 900px) {
   #app { display: grid; grid-template-columns: minmax(0, 1fr) minmax(27rem, 40rem); }
   #mapside, .placed #mapside { position: sticky; top: 0; height: 100vh; }
-  .nomap #mapside { height: 100vh; }
+  .nomap #app { display: block; } .nomap #mapside { position: relative; height: 4.5rem; } .nomap #panel { margin: 0 auto; max-width: 46rem; } .nomap #work { display: block; } .nomap #uses { position: static; }
   #panel { padding: 1.5rem 1.5rem 3rem; margin: 0; }
   #bar { display: none; }
   h1 { font-size: 2.125rem; }
@@ -178,12 +178,12 @@ details[open] > summary { margin-bottom: .5rem; }
 }
 @media (min-width: 1400px) {
   #app { grid-template-columns: minmax(0, 1fr) 72rem; }
-  #panel { max-width: none; width: 100%; }
-  #work { display: grid; grid-template-columns: 24rem minmax(0, 1fr); gap: 2rem; align-items: start; }
-  #uses { position: sticky; top: 1.5rem; }
+  body:not(.nomap) #panel { max-width: none; width: 100%; }
+  body:not(.nomap) #work { display: grid; grid-template-columns: 24rem minmax(0, 1fr); gap: 2rem; align-items: start; }
+  body:not(.nomap) #uses { position: sticky; top: 1.5rem; }
   .use { grid-template-columns: 1fr auto; } .use label { grid-row: 1 / 3; } .unit { text-align: center; }
 }
-@media (min-width: 1400px) and (max-width: 1750px) { #app { grid-template-columns: minmax(0, 1fr) 62rem; } #work { grid-template-columns: 21rem minmax(0, 1fr); gap: 1.5rem; } }
+@media (min-width: 1400px) and (max-width: 1750px) { #app { grid-template-columns: minmax(0, 1fr) 62rem; } body:not(.nomap) #work { grid-template-columns: 21rem minmax(0, 1fr); gap: 1.5rem; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 
 @media print {
