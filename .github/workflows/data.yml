@@ -1,0 +1,27 @@
+# Prepares the open data and commits the small result files. Started by hand, or when the scripts change.
+name: Prepare data
+on:
+  workflow_dispatch:
+    inputs:
+      date: { description: 'Service day (YYYYMMDD, a normal working day)', default: '20270113' }
+  push:
+    branches: [main]
+    paths: ['pipeline/**', '.github/workflows/data.yml']
+permissions: { contents: write }
+jobs:
+  data:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env: { DATE: "${{ inputs.date || '20270113' }}", AGENT: 'site-mobility-check (https://github.com/Saheelism/site-mobility-check)' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q pandas shapely
+      - run: mkdir -p data raw && curl -fsSL -A "$AGENT" -o raw/gtfs.zip https://www.mvv-muenchen.de/fileadmin/mediapool/developer/opendata/gesamt_gtfs.zip && unzip -q raw/gtfs.zip -d raw/gtfs
+      - run: python pipeline/timetable.py raw/gtfs data "$DATE"
+      - run: python -u pipeline/places.py data
+      - run: |
+          ls -la data
+          git config user.name 'github-actions[bot]' && git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add data && (git diff --cached --quiet || (git commit -qm "Update data ($DATE)" && git pull -q --rebase && git push -q))
