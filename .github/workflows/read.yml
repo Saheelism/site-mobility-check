@@ -1,0 +1,12 @@
+name: Read sources
+on: { push: { branches: [read-sources] } }
+permissions: { contents: read }
+jobs:
+  read:
+    runs-on: ubuntu-latest
+    steps:
+      - run: sudo apt-get install -y -qq poppler-utils >/dev/null
+      - run: |
+          get() { echo "@@@@ $1"; curl -fsSL -A "Mozilla/5.0 (site-mobility-check; github.com/Saheelism)" -o f.pdf "$2" && pdftotext -layout f.pdf f.txt || echo FAILED; }
+          get jobs https://stadt.muenchen.de/dam/jcr:9401990d-d482-4aad-89ce-31e936b4ede0/jaz_2024_arbeitsmarkt.pdf; grep -vE '^\s*$' f.txt | grep -n -A45 -i "nach Stadtbezirk\|Stadtbezirk" | head -160
+          get mid https://www.stmb.bayern.de/assets/stmi/vum/handlungsfelder/mid2023_langbericht_bayern.pdf; grep -n -B12 -A40 "Tabelle 15" f.txt | head -170
