@@ -31,7 +31,7 @@ const nf = (n: number, digits = 0) => new Intl.NumberFormat(lang === 'de' ? 'de-
 /** Rounds estimates so they do not look more exact than they are. */
 const rough = (n: number) => { const s = n < 20 ? 1 : n < 100 ? 5 : n < 1000 ? 10 : n < 5000 ? 50 : 100; return nf(Math.round(n / s) * s); };
 const hasSite = () => Number.isFinite(S.lat);
-const COLORS: Record<Mode, string> = { walk: '#008a5c', bike: '#e08a00', pt: '#257de0', car: '#b03a6f' };
+const COLORS: Record<Mode, string> = { walk: '#007d53', bike: '#e08a00', pt: '#1c6ac4', car: '#b03a6f' };
 const MODES = C.MODES;
 
 // ---------- page skeleton: everything the user types into lives here and is not redrawn while typing ----------
