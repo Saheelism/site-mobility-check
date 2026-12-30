@@ -101,7 +101,7 @@ caption { text-align: left; font-weight: 600; padding-bottom: .25rem; }
 th, td { text-align: right; padding: .5rem 0 .5rem .625rem; border-top: 1px solid var(--fine); vertical-align: top; font-weight: 400; }
 thead th { font-size: .875rem; color: var(--soft); border-top: 0; vertical-align: bottom; }
 th:first-child { text-align: left; padding-left: 0; overflow-wrap: break-word; }
-td small { display: block; }
+td small, tbody th small { display: block; }
 tfoot th, tfoot td { border-top: 1.5px solid var(--ink); font-weight: 600; }
 .note { margin-top: .75rem; }
 
@@ -148,6 +148,10 @@ select { height: 44px; border: 1px solid var(--ink); border-radius: 3px; backgro
 .bars dt { font-size: .9375rem; line-height: 1.3; }
 .bars dd { display: flex; align-items: center; gap: .5rem; padding-right: 3.5rem; }
 .bars i { height: 14px; background: #6f8f86; border-radius: 0 3px 3px 0; min-width: 2px; flex: none; transition: width .25s; } .bars i.car { background: var(--car); }
+.to { background: #dfb3c7; } .bars .to { background: #dfb3c7; min-width: 0; margin-left: -.5rem; }
+.bars dd b { white-space: nowrap; font-variant-numeric: tabular-nums; } .bars dd b span { font-weight: 400; color: var(--soft); margin-left: .375rem; }
+.hours { display: grid; gap: 0 1.5rem; margin-top: .5rem; } .hours .bars { margin: .5rem 0 1rem; }
+@media (min-width: 600px) { .hours { grid-template-columns: 1fr 1fr; } }
 .assume { display: grid; grid-template-columns: 1fr auto; gap: .25rem 1rem; align-items: center; }
 .assume label { line-height: 1.3; } .assume label small { display: block; }
 .assume > span { display: flex; align-items: center; gap: .375rem; }
@@ -191,7 +195,7 @@ details[open] > summary { margin-bottom: .5rem; }
   @page { size: A4; margin: 14mm; }
   :root { font-size: 9.5pt; background: #fff; }
   * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
-  #mapside, .top, #uses, .tools, #bar, #intro, #assume:not(.changed), select, .zone label, details.plain { display: none !important; }
+  #mapside, .top, #uses, .tools, #bar, #intro, #assume:not(.changed), select, .zone label, details.plain, #bench { display: none !important; }
   #app, #work { display: block; } #panel { padding: 0; max-width: none; }
   #sheet { border: 1pt solid var(--ink); }
   #tb-facts, #sheet #tb-facts { grid-template-columns: 1.3fr 2fr 1fr 1fr; } #tb-facts div:nth-child(n) { grid-column: auto; border-left: 1px solid var(--ink); padding: 4pt 8pt; } #tb-facts div:first-child { border-left: 0; }

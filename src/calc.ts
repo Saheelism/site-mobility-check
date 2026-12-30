@@ -14,12 +14,13 @@ export interface Project { flats: number; flatsFunded: number; flatsCity: number
 export type Zone = 'auto' | 'I' | 'II';
 /** Values the user can change. Defaults and ranges are explained in ASSUMPTIONS. */
 export type Assumptions = Record<AKey, number>;
-export type AKey = 'homeShare' | 'visitors' | 'areaPerDesk' | 'present' | 'deskTrips' | 'customers' | 'attendance';
+export type AKey = 'personsFlat' | 'homeShare' | 'visitors' | 'areaPerDesk' | 'present' | 'deskTrips' | 'customers' | 'attendance';
 
 // low and high give the low and high end of the trip range (not always the lower and higher number)
 export const ASSUMPTIONS: Record<AKey, { value: number; low: number; high: number; percent?: boolean }> = {
-  homeShare: { value: 0.8, low: 0.7, high: 0.9, percent: true }, // share of residents' trips that start or end at home; own estimate
-  visitors: { value: 0.05, low: 0, high: 0.1, percent: true }, // trips by visitors on top; own estimate
+  personsFlat: { value: 2.4, low: 2.2, high: 2.6 }, // people per new flat of 71 m²: 2.3 to 2.6 in four Munich traffic reports (BENCHMARKS)
+  homeShare: { value: 0.85, low: 0.8, high: 0.9, percent: true }, // share of residents' trips that start or end at home: traffic reports deduct 10 to 20 %
+  visitors: { value: 0.1, low: 0.05, high: 0.2, percent: true }, // trips by visitors on top: 8 to 20 % in the same reports, middle value 10 %
   areaPerDesk: { value: 20, low: 25, high: 15 }, // m² office space per employee: 19.5 (Office Report 2025), 25 (DZ HYP 2025)
   present: { value: 0.7, low: 0.6, high: 0.78, percent: true }, // 22 % work from home Mon-Fri (SrV 2023), about 10 % away; own estimate
   deskTrips: { value: 2.5, low: 2.2, high: 3 }, // trips to and from the office per person present; own estimate
@@ -43,6 +44,21 @@ const FROM_OUTSIDE: Split = { walk: 7.5, bike: 7.5, pt: 39, car: 47 };
 const COMMUTERS_FROM_OUTSIDE = 464210 / 973428; // Federal Employment Agency via Statistisches Amt München, 2025
 export const PERSONS_PER_CAR = 1.4; // SrV 2023
 const COMPANY_CARS_PER_HOUSEHOLD = 0.09; // SrV 2023
+export const NORMAL_FLAT = 71; // m² of living space, average Munich flat; the reports plan with 91 to 101 m² of gross floor area
+/** People in one new flat. Smaller flats hold fewer people in proportion, larger ones up to a quarter more; own estimate. */
+export const peoplePerFlat = (size: number, a: Assumptions) => Math.max(1, a.personsFlat * Math.min(1.25, size / NORMAL_FLAT));
+
+// Delivery vehicles a day (arriving and leaving counted separately), from the traffic reports for development plans 2113, 2119 and 2127
+const GOODS = { person: 0.05, desk: 0.1, shopM2: 0.005, nursery: 2 };
+/** Vehicles in the traffic reports divided by this tool's survey-based value for the same people. Middle value of the comparisons;
+ *  homes: 5 housing areas (1.6 to 2.0), offices: 3 (1.2 to 3.7), shops: 2 (2.6), nurseries: 3 (0.9 to 1.3). */
+export const CAUTIOUS = { flats: 1.7, students: 1.7, office: 2.6, shop: 2.6, nursery: 1.2 };
+/** Share of the day's arrivals [morning in, morning out, evening in, evening out], report for development plan 2113 (2023). */
+export const PEAK: Record<PeakKey, [number, number, number, number]> = {
+  residents: [0.02, 0.15, 0.14, 0.08], visitors: [0.03, 0.03, 0.08, 0.12], office: [0.25, 0.03, 0.03, 0.17],
+  shop: [0.087, 0.081, 0.127, 0.13], nursery: [0.375, 0.363, 0.225, 0.238], goods: [0.05, 0.05, 0.05, 0.05],
+};
+export type PeakKey = 'residents' | 'visitors' | 'office' | 'shop' | 'nursery' | 'goods';
 
 export const norm = (s: Split): Split => { const t = MODES.reduce((a, m) => a + s[m], 0); return { walk: s.walk / t, bike: s.bike / t, pt: s.pt / t, car: s.car / t }; };
 const mix = (a: Split, b: Split, w: number): Split => { const x = norm(a), y = norm(b); return { walk: x.walk * (1 - w) + y.walk * w, bike: x.bike * (1 - w) + y.bike * w, pt: x.pt * (1 - w) + y.pt * w, car: x.car * (1 - w) + y.car * w }; };
@@ -94,14 +110,14 @@ export function klass(cat: number, dist: number): Klass {
   const col = dist < 300 ? 0 : dist <= 500 ? 1 : dist <= 750 ? 2 : dist <= 1000 ? 3 : 4;
   return (({ 1: 'AABC', 2: 'ABCD', 3: 'BCD-', 4: 'CD--', 5: 'D---' }) as Record<number, string>)[cat]?.[col] as Klass ?? '-';
 }
-export interface NearStop { name: string; kind: 'rail' | 'tram' | 'bus'; dist: number; interval: number; evening: number; lines: string[]; klass: Klass }
+export interface NearStop { name: string; kind: 'rail' | 'tram' | 'bus'; dist: number; interval: number; evening: number; lines: string[]; klass: Klass; lat: number; lon: number }
 export function transit(lat: number, lon: number, stops: StopRow[]) {
   const near: NearStop[] = [];
   for (const [name, kind, a, o, day, eve, lines] of stops) {
     const dist = distM(lat, lon, a, o);
     if (dist > 1000) continue;
     const i = interval(day);
-    near.push({ name, kind, dist, interval: i, evening: eve ? 240 / (eve / 2) : Infinity, lines: lines.filter(([, n]) => n > 7).map(([l]) => l), klass: klass(category(kind === 'rail', i), dist) });
+    near.push({ name, kind, dist, interval: i, evening: eve ? 240 / (eve / 2) : Infinity, lines: lines.filter(([, n]) => n > 7).map(([l]) => l), klass: klass(category(kind === 'rail', i), dist), lat: a, lon: o });
   }
   // tram and bus at the same stop share passengers and count together, as in the Swiss method
   for (const s of near) if (s.kind !== 'rail') {
@@ -117,17 +133,17 @@ export function transit(lat: number, lon: number, stops: StopRow[]) {
 }
 
 // ---------- everyday needs on foot ----------
-export interface Need { kind: string; name: string; dist: number; min: number }
+export interface Need { kind: string; name: string; dist: number; min: number; lat: number; lon: number }
 export function needs(lat: number, lon: number, places: Record<string, Place[]>): Need[] {
   return Object.entries(places).map(([kind, list]) => {
-    let best: Need = { kind, name: '', dist: Infinity, min: Infinity };
-    for (const [name, a, o] of list) { const d = distM(lat, lon, a, o); if (d < best.dist) best = { kind, name, dist: d, min: walkMin(d) }; }
+    let best: Need = { kind, name: '', dist: Infinity, min: Infinity, lat, lon };
+    for (const [name, a, o] of list) { const d = distM(lat, lon, a, o); if (d < best.dist) best = { kind, name, dist: d, min: walkMin(d), lat: a, lon: o }; }
     return best;
   });
 }
 
 // ---------- trips ----------
-export interface UseTrips { use: 'flats' | 'students' | 'office' | 'shop' | 'nursery'; people: number; trips: number; low: number; high: number; split: Split; vehicles: number }
+export interface UseTrips { use: 'flats' | 'students' | 'office' | 'shop' | 'nursery'; people: number; trips: number; low: number; high: number; split: Split; vehicles: number; cautious: number; flows: { key: PeakKey; likely: number; cautious: number }[] }
 export interface Site { district: District; reach: number }
 
 export function residentSplit(model: Model, site: Site): Split {
@@ -149,43 +165,72 @@ export function trips(p: Project, a: Assumptions, model: Model, site: Site): Use
     const d = ASSUMPTIONS[k];
     return a[k] * (d[end] / d.value);
   };
-  const add = (use: UseTrips['use'], people: number, f: (v: (k: AKey) => number) => number, split: Split, vehicles: (n: number, s: Split) => number) => {
+  /** cars: car journeys by group of people; deliveries come on top and are the same in the cautious case */
+  const add = (use: UseTrips['use'], people: number, f: (v: (k: AKey) => number) => number, split: Split, cars: (n: number, s: Split) => [PeakKey, number][], goods: number) => {
     if (people <= 0) return;
     const n = f((k) => a[k]);
-    out.push({ use, people, trips: n, low: f((k) => lim(k, 'low')), high: f((k) => lim(k, 'high')), split, vehicles: vehicles(n, split) });
+    const flows = [...cars(n, split).map(([key, x]) => ({ key, likely: x, cautious: x * CAUTIOUS[use] })), { key: 'goods' as PeakKey, likely: goods, cautious: goods }];
+    out.push({ use, people, trips: n, low: f((k) => lim(k, 'low')), high: f((k) => lim(k, 'high')), split, flows, vehicles: flows.reduce((x, y) => x + y.likely, 0), cautious: flows.reduce((x, y) => x + y.cautious, 0) });
   };
   const byCar = (n: number, s: Split) => (n * s.car) / PERSONS_PER_CAR;
   const daily = site.district.trips * WORKDAY_TRIPS;
   const flats = p.flats + p.flatsFunded + p.flatsCity;
-  const home = (people: number) => (v: (k: AKey) => number) => people * daily * Math.min(1, v('homeShare')) * (1 + v('visitors'));
-  const residents = flats * site.district.persons;
-  add('flats', residents, home(residents), residentSplit(model, site), byCar);
-  add('students', p.students, home(p.students), pivot(AGE_18_29, model, model.cityReach, reach), byCar);
-  const desks = (v: (k: AKey) => number) => p.office / v('areaPerDesk');
-  add('office', desks((k) => a[k]), (v) => desks(v) * Math.min(1, v('present')) * v('deskTrips'), pivot(mix(COMMUTE, FROM_OUTSIDE, COMMUTERS_FROM_OUTSIDE), model, model.cityReach, reach), byCar);
-  add('shop', p.shop * a.customers, (v) => p.shop * v('customers') * 2, pivot(SHOPPING, model, model.cityReach, reach), byCar);
+  const home = (people: (v: (k: AKey) => number) => number) => (v: (k: AKey) => number) => people(v) * daily * Math.min(1, v('homeShare')) * (1 + v('visitors'));
+  const homeCars = (n: number, s: Split): [PeakKey, number][] => { const x = byCar(n, s), own = x / (1 + a.visitors); return [['residents', own], ['visitors', x - own]]; };
+  const residents = flats * peoplePerFlat(p.flatSize, a);
+  add('flats', residents, home((v) => (residents * v('personsFlat')) / a.personsFlat), residentSplit(model, site), homeCars, residents * GOODS.person);
+  add('students', p.students, home(() => p.students), pivot(AGE_18_29, model, model.cityReach, reach), homeCars, p.students * GOODS.person);
+  const desks = (v: (k: AKey) => number) => p.office / v('areaPerDesk'), nDesks = desks((k) => a[k]);
+  add('office', nDesks, (v) => desks(v) * Math.min(1, v('present')) * v('deskTrips'), pivot(mix(COMMUTE, FROM_OUTSIDE, COMMUTERS_FROM_OUTSIDE), model, model.cityReach, reach), (n, s) => [['office', byCar(n, s)]], nDesks * GOODS.desk);
+  add('shop', p.shop * a.customers, (v) => p.shop * v('customers') * 2, pivot(SHOPPING, model, model.cityReach, reach), (n, s) => [['shop', byCar(n, s)]], p.shop * GOODS.shopM2);
   if (p.children > 0) {
     // per child and day: the child arrives and leaves (2), an adult comes and goes twice (4); each adult by car is one car movement per trip
     const child = pivot(SMALL_CHILD, model, model.cityReach, reach), adult = pivot(ESCORT, model, model.cityReach, reach);
-    add('nursery', p.children, (v) => p.children * Math.min(1, v('attendance')) * 6, mix(child, adult, 2 / 3), (n) => (n * 4 / 6) * adult.car);
+    add('nursery', p.children, (v) => p.children * Math.min(1, v('attendance')) * 6, mix(child, adult, 2 / 3), (n) => [['nursery', ((n * 4) / 6) * adult.car]], GOODS.nursery);
   }
   return out;
 }
 
+export interface Hour { in: number; out: number }
+export type Peak = Record<'morning' | 'evening', Record<'likely' | 'cautious', Hour>>;
+/** Vehicles in the busiest hour. Half of the day's vehicles arrive, half leave; PEAK says how many of them fall into one hour. */
+export function peak(list: UseTrips[]): Peak {
+  const sum = (c: 'likely' | 'cautious', i: number) => list.reduce((x, u) => x + u.flows.reduce((y, f) => y + (f[c] / 2) * PEAK[f.key][i], 0), 0);
+  const hour = (i: number) => ({ likely: { in: sum('likely', i), out: sum('likely', i + 1) }, cautious: { in: sum('cautious', i), out: sum('cautious', i + 1) } });
+  return { morning: hour(0), evening: hour(2) };
+}
+
+/** Housing areas in published Munich traffic reports: vehicles a day for the same uses this tool covers. */
+export const BENCHMARKS: { name: string; year: number; url: string; lat: number; lon: number; district: number; flats: number; children: number; people: number; vehicles: number }[] = [
+  { name: 'Fauststraße 90', year: 2021, url: 'https://lhm.muenchen.swm.de/dam/jcr:8b151713-1cea-4fb8-b546-b6f529751640/Verkerhsuntersuchung_Faustst_20220215.pdf', lat: 48.0995, lon: 11.6794, district: 15, flats: 77, children: 0, people: 177, vehicles: 315 },
+  { name: 'Hirmerei, Eversbuschstraße', year: 2022, url: 'https://stadt.muenchen.de/dam/jcr:b7b12285-5cf7-4d42-96dc-a6d4ee671723/BP2164_Verkehrsuntersuchung.pdf', lat: 48.1975, lon: 11.469, district: 23, flats: 233, children: 0, people: 559, vehicles: 756 },
+  { name: 'Freisinger Landstraße, Nord', year: 2023, url: 'https://stadt.muenchen.de/dam/jcr:f9a02123-06a3-42c7-9266-440bf1fb7b23/20230817_BP2113_Verkehrsuntersuchung.pdf', lat: 48.2005, lon: 11.6165, district: 12, flats: 254, children: 74, people: 660, vehicles: 1140 },
+  { name: 'Freisinger Landstraße, Süd', year: 2023, url: 'https://stadt.muenchen.de/dam/jcr:f9a02123-06a3-42c7-9266-440bf1fb7b23/20230817_BP2113_Verkehrsuntersuchung.pdf', lat: 48.1975, lon: 11.6165, district: 12, flats: 342, children: 111, people: 890, vehicles: 1550 },
+  { name: 'Truderinger Straße 58', year: 2022, url: 'https://lhm.muenchen.swm.de/dam/jcr:a0d494cb-e75b-448b-b525-d60f7d9bde7f/24_Verkehrsgutachten.pdf', lat: 48.1322, lon: 11.64, district: 14, flats: 820, children: 369, people: 1968, vehicles: 2334 },
+];
+export function benchmark(model: Model, grid: number[][]) {
+  return BENCHMARKS.map((b) => {
+    const p: Project = { flats: b.flats, flatsFunded: 0, flatsCity: 0, flatSize: NORMAL_FLAT, students: 0, office: 0, shop: 0, children: b.children };
+    const t = total(trips(p, defaults(), model, { district: model.districts.find((d) => d.nr === b.district)!, reach: reachAt(b.lat, b.lon, grid)! }));
+    return { ...b, likely: t.vehicles, cautious: t.cautious };
+  });
+}
+
 export function total(list: UseTrips[]) {
-  const t = { trips: 0, low: 0, high: 0, vehicles: 0, byMode: { walk: 0, bike: 0, pt: 0, car: 0 } as Split };
+  const t = { trips: 0, low: 0, high: 0, vehicles: 0, cautious: 0, byMode: { walk: 0, bike: 0, pt: 0, car: 0 } as Split };
   for (const u of list) {
-    t.trips += u.trips; t.low += u.low; t.high += u.high; t.vehicles += u.vehicles;
+    t.trips += u.trips; t.low += u.low; t.high += u.high; t.vehicles += u.vehicles; t.cautious += u.cautious;
     for (const m of MODES) t.byMode[m] += u.trips * u.split[m];
   }
   return t;
 }
 
-/** Cars that households like those in the district would own at this plot. */
-export function expectedCars(p: Project, model: Model, site: Site) {
+/** Cars the residents are likely to own. Low: as many per household as in the district. High: as many per person, with more people in a new flat. */
+export function expectedCars(p: Project, a: Assumptions, model: Model, site: Site) {
   const flats = p.flats + p.flatsFunded + p.flatsCity;
   const own = site.district.cars * (limitReach(model, site.reach) / site.district.reach) ** model.carOwnership;
-  return flats * (site.district.persons * own + COMPANY_CARS_PER_HOUSEHOLD);
+  const ends = [site.district.persons, peoplePerFlat(p.flatSize, a)].map((n) => flats * (n * own + COMPANY_CARS_PER_HOUSEHOLD));
+  return { low: Math.min(...ends), high: Math.max(...ends) };
 }
 
 // ---------- parking rules ----------

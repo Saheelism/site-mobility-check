@@ -89,7 +89,8 @@ test('better access means fewer car trips and fewer cars', () => {
   const d = district(12), low = { district: d, reach: d.reach * 0.6 }, high = { district: d, reach: d.reach * 1.5 };
   assert.ok(C.residentSplit(model, low).car > C.residentSplit(model, high).car + 0.05);
   const p = { ...none, flats: 100 };
-  assert.ok(C.expectedCars(p, model, low) > C.expectedCars(p, model, high));
+  assert.ok(C.expectedCars(p, A, model, low).low > C.expectedCars(p, A, model, high).low);
+  const r = C.expectedCars(p, A, model, low); assert.ok(r.low < r.high);
 });
 
 test('applying the model to all residents reproduces the city survey', () => {
@@ -105,12 +106,46 @@ test('applying the model to all residents reproduces the city survey', () => {
 });
 
 test('trips of 100 flats, worked out by hand', () => {
-  const d = district(12); // 3.1 trips, 1.8 persons
-  const [u] = C.trips({ ...none, flats: 100 }, A, model, siteAt(12));
-  near(u.people, 180, 1e-9);
-  near(u.trips, 180 * 3.1 * (3.4 / 3.1) * 0.8 * 1.05, 0.01); // 514
+  const [u] = C.trips({ ...none, flats: 100, flatSize: 71 }, A, model, siteAt(12)); // 3.1 trips a day per person
+  near(u.people, 240, 1e-9);
+  near(u.trips, 240 * 3.1 * (3.4 / 3.1) * 0.85 * 1.1, 0.01); // 763
   assert.ok(u.low < u.trips && u.trips < u.high);
-  near(u.vehicles, (u.trips * u.split.car) / 1.4, 1e-9);
+  const cars = (u.trips * u.split.car) / 1.4, goods = 240 * 0.05;
+  near(u.vehicles, cars + goods, 1e-9);
+  near(u.cautious, cars * 1.7 + goods, 1e-9);
+});
+
+test('people per flat depend on its size, within limits', () => {
+  near(C.peoplePerFlat(71, A), 2.4, 1e-9); near(C.peoplePerFlat(20, A), 1, 1e-9); near(C.peoplePerFlat(300, A), 3, 1e-9);
+});
+
+test('the cautious value stays close to five published traffic reports, the likely value below or near them', () => {
+  for (const b of C.benchmark(model, access)) {
+    assert.ok(Math.abs(b.cautious / b.vehicles - 1) < 0.2, `${b.name}: ${b.cautious} instead of ${b.vehicles}`);
+    assert.ok(b.likely < b.vehicles, b.name);
+    near(b.people / b.flats, 2.4, 0.21);
+  }
+});
+
+test('the error stated on the page holds: a factor set without an area misses it by up to 25 %', () => {
+  const rows = C.benchmark(model, access).map((b) => {
+    const [u] = C.trips({ ...none, flats: b.flats, flatSize: 71 }, A, model, { district: district(b.district), reach: C.reachAt(b.lat, b.lon, access) });
+    return { ...b, base: u.vehicles };
+  });
+  // housing only; the nursery part of the reports is taken off
+  const kids = { 'Freisinger Landstraße, Nord': 160, 'Freisinger Landstraße, Süd': 240, 'Truderinger Straße 58': 423 };
+  const ratio = rows.map((r) => (r.vehicles - (kids[r.name] ?? 0)) / r.base);
+  const miss = ratio.map((x, i) => { const rest = ratio.filter((_, j) => j !== i).sort((a, b) => a - b); return Math.abs((rest[1] + rest[2]) / 2 / x - 1); });
+  assert.equal(Math.round(Math.max(...miss) * 100), 25);
+});
+
+test('the busiest hour is close to a report that was not used for the hourly shares', () => {
+  // Hirmerei: 42 leave and 15 arrive in the morning, 26 leave and 48 arrive in the evening
+  const b = C.BENCHMARKS[1], k = C.peak(C.trips({ ...none, flats: b.flats, flatSize: 71 }, A, model, { district: district(b.district), reach: C.reachAt(b.lat, b.lon, access) }));
+  near(k.morning.cautious.in + k.morning.cautious.out, 57, 8);
+  near(k.evening.cautious.in + k.evening.cautious.out, 74, 10);
+  assert.ok(k.morning.likely.out > k.morning.likely.in && k.evening.likely.in > k.evening.likely.out);
+  for (const v of Object.values(C.PEAK)) assert.ok(v.every((x) => x >= 0 && x < 0.5));
 });
 
 test('office, shop and nursery', () => {
@@ -127,7 +162,8 @@ test('office, shop and nursery', () => {
 test('an empty project gives zero everywhere', () => {
   assert.deepEqual(C.trips(none, A, model, siteAt(1)), []);
   assert.equal(C.parking(none, 'base').cars, 0);
-  assert.equal(C.expectedCars(none, model, siteAt(1)), 0);
+  assert.deepEqual(C.expectedCars(none, A, model, siteAt(1)), { low: 0, high: 0 });
+  assert.equal(C.peak([]).morning.likely.in, 0);
 });
 
 test('everyday needs are found on foot', () => {

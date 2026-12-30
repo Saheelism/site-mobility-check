@@ -1,4 +1,5 @@
 """Checks the built page in a real browser: python3 tests/browser.py http://127.0.0.1:4179/"""
+import json
 import sys
 from playwright.sync_api import sync_playwright
 
@@ -39,6 +40,15 @@ def main():
         g.click("#lang")
         assert g.locator("html").get_attribute("lang") == "de" and g.input_value("#u-office") == "4500" and g.input_value("#zone") == "I"
         assert "<img" in g.input_value("#pname") and g.locator("#titleblock img").count() == 0
+        assert "Morgens" in g.locator("#r-peak").inner_text() and g.locator("#bench tbody tr").count() == 5
+        for button, start in (("#csv", "\ufeffProjekt;"), ("#gis", '{"type":"FeatureCollection"')):
+            with g.expect_download() as d:
+                g.click(button)
+            text = open(d.value.path(), encoding="utf-8").read()
+            assert text.startswith(start), text[:80]
+            if button == "#gis":
+                layers = {f["properties"]["layer"] for f in json.loads(text)["features"]}
+                assert layers == {"site", "stop", "daily_need"}, layers
         g.click("#assume summary")
         before = g.locator("#r-trips .lead").inner_text()
         g.fill("#a-homeShare", "70")

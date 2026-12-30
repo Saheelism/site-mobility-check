@@ -63,8 +63,10 @@ function skeleton() {
           <div class="tb-name"><label for="pname">${t.project}</label><input id="pname" maxlength="80" value="${esc(S.name)}" placeholder="${t.untitled}"></div>
           <div id="tb-facts"></div>
         </div>
-        <div class="tools"><button type="button" id="share">${t.share}</button><button type="button" id="print">${t.print}</button></div>
+        <div class="tools"><button type="button" id="share">${t.share}</button><button type="button" id="print">${t.print}</button><button type="button" id="csv">${t.csv}</button><button type="button" id="gis">${t.gis}</button></div>
         <section id="r-trips" aria-live="off"></section>
+        <section id="r-peak"></section>
+        <details id="bench"><summary>${t.benchH}</summary>${D ? benchTable() : ''}</details>
         <section id="r-pt"></section>
         <section id="r-foot"></section>
         <section id="r-park"></section>
@@ -117,6 +119,8 @@ function wire() {
   };
   $('#reset').onclick = () => { S.a = C.defaults(); for (const k of Object.keys(S.a) as AKey[]) { const i = $<HTMLInputElement>(`#a-${k}`); i.value = aShow(k); i.removeAttribute('aria-invalid'); } update(); };
   $('#print').onclick = () => print();
+  $('#csv').onclick = () => download('csv');
+  $('#gis').onclick = () => download('geojson');
   $('#share').onclick = async (e) => {
     const b = e.target as HTMLElement;
     try { await navigator.clipboard.writeText(location.href); b.textContent = t.copied; } catch { b.textContent = t.copyFail; }
@@ -200,11 +204,15 @@ function update() {
   $('#tb-facts').innerHTML = [[t.district, `${d.nr} ${esc(d.name)}`], [t.plot, `${nf(S.lat, 4)} N, ${nf(S.lon, 4)} E${near ? `, ${t.near} ${esc(near)}` : ''}`], [t.date, date(new Date())], [t.timetable, date(new Date(D.stops.date.replace(/^(\d{4})(\d\d)(\d\d)$/, '$1-$2-$3')))]].map(([k, v]) => `<div><span>${k}</span>${v}</div>`).join('');
 
   $('#r-trips').innerHTML = `<h2>${t.tripsH}</h2>` + (!any ? `<p class="hint">${t.empty}</p>` : `
-    <p class="lead">${t.tripsLead(rough(sum.trips), rough(sum.low), rough(sum.high))} ${t.carLead(rough(sum.vehicles))}</p>
+    <p class="lead">${t.tripsLead(rough(sum.trips), rough(sum.low), rough(sum.high))} ${t.carLead(rough(sum.vehicles), rough(sum.cautious))}</p>
     <ul class="legend">${MODES.map((m) => `<li><i class="m-${m}"></i>${t.modes[m]}</li>`).join('')}</ul>
     ${shareBar(t.thisSite, '', C.norm(sum.byMode))}${shareBar(t.cityAvg, t.cityNote, C.norm({ walk: 32, bike: 23, pt: 24, car: 21 }), true)}
-    <table><thead><tr><th>${t.colUse}</th><th>${t.colPeople}</th><th>${t.colTrips}</th><th>${t.colCars}</th></tr></thead><tbody>${list.map((u) => `<tr><th>${t.useNames[u.use]}</th><td>${rough(u.people)} <small>${t.people[u.use]}</small></td><td>${rough(u.trips)}</td><td>${rough(u.vehicles)}</td></tr>`).join('')}</tbody>${list.length > 1 ? `<tfoot><tr><th>${t.sum}</th><td></td><td>${rough(sum.trips)}</td><td>${rough(sum.vehicles)}</td></tr></tfoot>` : ''}</table>
-    ${park.nFlats ? `<p class="note">${t.peopleNote(nf(site.district.persons, 1))}</p>` : ''}`);
+    <table><thead><tr><th>${t.colUse}</th><th>${t.colTrips}</th><th>${t.colCars}</th><th>${t.colCautious}</th></tr></thead><tbody>${list.map((u) => `<tr><th>${t.useNames[u.use]}<small>${rough(u.people)} ${t.people[u.use]}</small></th><td>${rough(u.trips)}</td><td>${rough(u.vehicles)}</td><td>${rough(u.cautious)}</td></tr>`).join('')}</tbody>${list.length > 1 ? `<tfoot><tr><th>${t.sum}</th><td>${rough(sum.trips)}</td><td>${rough(sum.vehicles)}</td><td>${rough(sum.cautious)}</td></tr></tfoot>` : ''}</table>
+    ${park.nFlats ? `<p class="note">${t.peopleNote(nf(C.peoplePerFlat(S.project.flatSize, S.a), 1), nf(site.district.persons, 1))}</p>` : ''}`);
+
+  $('#r-peak').hidden = $('#bench').hidden = !any;
+  $('#r-peak').innerHTML = any ? peakHtml(C.peak(list)) : '';
+  current = { d, list, peak: C.peak(list), pt, foot, park, reach };
 
   // public transport
   const pc = model.reachPercentiles;
@@ -236,13 +244,13 @@ function update() {
   $('#costrow').hidden = !(con && saves > 0);
   if (!park.nFlats) $('#r-flats').innerHTML = '';
   else {
-    const exp = C.expectedCars(S.project, model, site), gap = park.flatCars - exp;
-    const rows: [string, number, string][] = [['req', park.flatCars, ''], ['exp', Math.round(exp), 'car']];
+    const exp = C.expectedCars(S.project, S.a, model, site), more = park.flatCars - exp.high, less = exp.low - park.flatCars;
+    const rows: [string, number, string][] = [['req', park.flatCars, ''], ['exp', Math.round(exp.low), 'car']];
     if (con) rows.push(['std', con.standard, ''], ['least', con.least, '']);
-    const max = Math.max(...rows.map((r) => r[1]), 1);
+    const max = Math.max(...rows.map((r) => r[1]), exp.high, 1), range = rough(exp.low) === rough(exp.high) ? rough(exp.low) : `${rough(exp.low)}\u2013${rough(exp.high)}`;
     const good = 'ABC'.includes(pt.best) && foot.find((x) => x.kind === 'supermarket')!.min <= 10;
-    $('#r-flats').innerHTML = `<h3>${t.flatsH}</h3><p>${Math.abs(gap) < Math.max(3, exp * 0.1) ? t.even : gap > 0 ? t.more_(rough(gap)) : t.fewer(rough(-gap))}</p>
-      <dl class="bars">${rows.map(([k, n, c]) => `<div><dt>${t.bars[k]}</dt><dd><i class="${c}" style="width:${(n / max) * 100}%"></i><b>${k === 'exp' ? rough(n) : nf(n)}</b></dd></div>`).join('')}</dl>
+    $('#r-flats').innerHTML = `<h3>${t.flatsH}</h3><p>${more >= 3 ? t.more_(rough(more)) : less >= 3 ? t.fewer(rough(less)) : t.even}</p>
+      <dl class="bars">${rows.map(([k, n, c]) => `<div><dt>${t.bars[k]}</dt><dd><i class="${c}" style="width:${(n / max) * 100}%"></i>${k === 'exp' ? `<i class="to" style="width:${((exp.high - n) / max) * 100}%"></i>` : ''}<b>${k === 'exp' ? range : nf(n)}</b></dd></div>`).join('')}</dl>
       <p>${con ? (saves > 0 ? `${t.concept(nf(saves), nf(con.bikes))} ` : '') + (good ? t.conceptLow : t.conceptWeak) : t.conceptSmall}</p>`;
     $('#costout').innerHTML = S.cost && saves > 0 ? t.costOut(new Intl.NumberFormat(lang === 'de' ? 'de-DE' : 'en-GB', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(S.cost * saves)) : '';
   }
@@ -250,6 +258,57 @@ function update() {
   bar.hidden = !any;
   bar.innerHTML = `<span><b>${rough(sum.trips)}</b> ${t.tripsShort}</span><span><b>${pt.best === '-' ? '–' : pt.best}</b> ${t.klassShort}</span><span><b>${nf(park.cars)}</b> ${t.spacesShort}</span><span class="sr">${t.toResults}</span>`;
 }
+/** Four bars per hour: solid for the likely value, light up to the cautious one. */
+function peakHtml(k: C.Peak) {
+  const all = (h: C.Hour) => h.in + h.out, top = all(k.morning.likely) > all(k.evening.likely) ? 'morning' : 'evening';
+  const n = all(k[top].likely), c = all(k[top].cautious), max = Math.max(...(['morning', 'evening'] as const).flatMap((h) => [k[h].cautious.in, k[h].cautious.out]), 1);
+  const num = (x: number) => (x < 100 ? nf(Math.round(x)) : rough(x)), gap = 60 / Math.max(n, 0.1);
+  const every = n < 1 ? '' : gap < 1.5 ? t.everySec(nf(Math.round((gap * 60) / 5) * 5 || 5)) : t.everyMin(nf(Math.round(gap)));
+  const bar = (h: 'morning' | 'evening', w: 'in' | 'out') => { const a = k[h].likely[w], b = k[h].cautious[w]; return `<div><dt>${w === 'in' ? t.arriving : t.leaving}</dt><dd><i class="car" style="width:${(a / max) * 100}%"></i><i class="to" style="width:${((b - a) / max) * 100}%"></i><b>${num(a)}<span>${num(b)}</span></b></dd></div>`; };
+  return `<h2>${t.peakH}</h2><p>${t.peakLead(top, num(n), num(c), every)}</p>
+    <ul class="legend"><li><i class="m-car"></i>${t.likely}</li><li><i class="to"></i>${t.cautious}</li></ul>
+    <div class="hours">${(['morning', 'evening'] as const).map((h) => `<div><h3>${t[h]}</h3><dl class="bars">${bar(h, 'out')}${bar(h, 'in')}</dl></div>`).join('')}</div>
+    <p class="note">${t.peakStreet}</p>`;
+}
+
+function benchTable() {
+  const rows = C.benchmark(D.model, D.access), off = rows.map((b) => Math.round(Math.abs(b.cautious / b.vehicles - 1) * 100));
+  return `<p>${t.benchLead(String(Math.min(...off)), String(Math.max(...off)))}</p><table><thead><tr>${t.benchCols.map((c) => `<th>${c}</th>`).join('')}</tr></thead><tbody>${rows.map((b) => `<tr><th><a href="${b.url}" target="_blank" rel="noopener">${b.name}</a><small>${t.benchFlats(nf(b.flats), nf(b.children))}, ${b.year}</small></th><td>${nf(b.vehicles)}</td><td>${rough(b.likely)}</td><td>${rough(b.cautious)}</td></tr>`).join('')}</tbody></table><p class="note">${t.benchNote}</p>`;
+}
+
+// ---------- downloads: made in the browser ----------
+let current: { d: { nr: number; name: string }; list: C.UseTrips[]; peak: C.Peak; pt: ReturnType<typeof C.transit>; foot: Need[]; park: ReturnType<typeof C.parking>; reach: number } | null = null;
+function download(kind: 'csv' | 'geojson') {
+  if (!current) return;
+  const c = current, sum = C.total(c.list), int = Math.round;
+  let text: string;
+  if (kind === 'geojson') {
+    const pt = (lat: number, lon: number, properties: object) => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [lon, lat] }, properties });
+    text = JSON.stringify({ type: 'FeatureCollection', name: S.name || 'site-mobility-check', features: [
+      pt(S.lat, S.lon, { layer: 'site', name: S.name || t.untitled, district: c.d.name, trips_day: int(sum.trips), vehicles_day: int(sum.vehicles), vehicles_day_cautious: int(sum.cautious), morning_out: int(c.peak.morning.likely.out), morning_in: int(c.peak.morning.likely.in), evening_out: int(c.peak.evening.likely.out), evening_in: int(c.peak.evening.likely.in), access_class: c.pt.best, residents_30min: int(c.reach / 1000) * 1000, car_spaces: c.park.cars, bike_spaces: c.park.bikes }),
+      ...c.pt.near.map((s) => pt(s.lat, s.lon, { layer: 'stop', name: s.name, kind: s.kind, lines: s.lines.join(', '), minutes_between: Math.round(s.interval * 10) / 10, distance_m: int(s.dist), access_class: s.klass })),
+      ...c.foot.map((n) => pt(n.lat, n.lon, { layer: 'daily_need', name: n.name, kind: n.kind, distance_m: int(n.dist), walk_min: int(n.min) }))] });
+  } else {
+    // semicolons and a mark at the start, so that German and English Excel both open it in columns
+    const cell = (v: string | number) => { const x = typeof v === 'number' ? (lang === 'de' ? String(v).replace('.', ',') : String(v)) : v.replace(/\u00ad/g, '').replace(/^[=+\-@]/, "'$&"); return /[;"\n]/.test(x) ? `"${x.replace(/"/g, '""')}"` : x; };
+    const rows: (string | number)[][] = [[t.project, S.name || t.untitled], [t.district, c.d.name], [t.plot, `${S.lat.toFixed(5)}, ${S.lon.toFixed(5)}`], [t.date, date(new Date())], [],
+      [t.colUse, t.colPeople, t.colTrips, ...MODES.map((m) => `${t.modes[m]} %`), t.colCars, t.colCautious],
+      ...c.list.map((u) => [t.useNames[u.use], int(u.people), int(u.trips), ...MODES.map((m) => int(u.split[m] * 100)), int(u.vehicles), int(u.cautious)]),
+      [t.sum, '', int(sum.trips), ...MODES.map((m) => int((sum.byMode[m] / (sum.trips || 1)) * 100)), int(sum.vehicles), int(sum.cautious)], [],
+      [t.peakH, `${t.leaving} (${t.likely})`, `${t.arriving} (${t.likely})`, `${t.leaving} (${t.cautious})`, `${t.arriving} (${t.cautious})`],
+      ...(['morning', 'evening'] as const).map((h) => [t[h], int(c.peak[h].likely.out), int(c.peak[h].likely.in), int(c.peak[h].cautious.out), int(c.peak[h].cautious.in)]), [],
+      [t.parkH, t.cars, t.bikes], ...c.park.rows.map((r) => [t.uses[r.use], r.cars, r.bikes]), [t.sum, c.park.cars, c.park.bikes], [],
+      [t.klassLabel, c.pt.best], [t.footH, t.min], ...c.foot.map((n) => [t.needs[n.kind], int(n.min)]), [],
+      [t.assumeH], ...(Object.keys(C.ASSUMPTIONS) as AKey[]).map((k) => [t.assume[k][0], aShow(k) + (t.assume[k][1] ? ` ${t.assume[k][1]}` : '')])];
+    text = '\ufeff' + rows.map((r) => r.map(cell).join(';')).join('\r\n');
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type: kind === 'csv' ? 'text/csv;charset=utf-8' : 'application/geo+json' }));
+  a.download = `site-mobility-check.${kind}`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+
 const roughReach = (n: number) => nf(Math.round(n / 10000) * 10000);
 const date = (d: Date) => new Intl.DateTimeFormat(lang === 'de' ? 'de-DE' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).format(d);
 
