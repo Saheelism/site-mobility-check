@@ -82,7 +82,7 @@ const en = {
 <p>Timetable: MVV GmbH, ${link('https://creativecommons.org/licenses/by/4.0/', 'CC BY 4.0')}, processed. Streets, districts, shops and facilities: © ${link('https://www.openstreetmap.org/copyright', 'OpenStreetMap contributors')}, ODbL. Population: © Statistisches Bundesamt (Destatis), Zensus 2022, ${link('https://www.govdata.de/dl-de/by-2-0', 'dl-de/by-2-0')}, processed. Survey, car register, commuters: Landeshauptstadt München; Mobilität in Deutschland 2023, regional report Bavaria. Supermarket customers: EHI. Map: ${link('https://openfreemap.org', 'OpenFreeMap')}, © ${link('https://openmaptiles.org', 'OpenMapTiles')}.</p>
 <h3>Privacy</h3>
 <p>No cookies, no tracking, no account. Your entries stay in your browser and in the address of the page, so only people you send the link to can see them. GitHub (hosting) and OpenFreeMap (map images) receive your IP address, as with every website.</p>
-<p>Made by Saheel Khirodkar, M.Sc. Transportation Systems, TU Munich (private project). ${link('repo', 'Source code and contact on GitHub')}, MIT licence.</p>`,
+<p>Made by <a href="https://saheelism.github.io/">Saheel Khirodkar</a>, M.Sc. Transportation Systems, TU Munich (private project). ${link('repo', 'Source code and contact on GitHub')}, MIT licence.</p>`,
   toResults: 'See results', spacesShort: 'spaces', tripsShort: 'trips a day', klassShort: 'transit class',
 };
 const de: typeof en = {
@@ -156,7 +156,7 @@ const de: typeof en = {
 <p>Fahrplan: MVV GmbH, ${link('https://creativecommons.org/licenses/by/4.0/', 'CC BY 4.0')}, bearbeitet. Straßen, Bezirke, Läden und Einrichtungen: © ${link('https://www.openstreetmap.org/copyright', 'OpenStreetMap-Mitwirkende')}, ODbL. Bevölkerung: © Statistisches Bundesamt (Destatis), Zensus 2022, ${link('https://www.govdata.de/dl-de/by-2-0', 'dl-de/by-2-0')}, bearbeitet. Erhebung, Kfz-Bestand, Pendler: Landeshauptstadt München; Mobilität in Deutschland 2023, Regionalbericht Bayern. Kundenzahlen: EHI. Karte: ${link('https://openfreemap.org', 'OpenFreeMap')}, © ${link('https://openmaptiles.org', 'OpenMapTiles')}.</p>
 <h3>Datenschutz</h3>
 <p>Keine Cookies, kein Tracking, kein Konto. Ihre Eingaben bleiben im Browser und in der Adresse der Seite; nur wer den Link von Ihnen bekommt, kann sie sehen. GitHub (Hosting) und OpenFreeMap (Kartenbilder) erhalten wie bei jeder Website Ihre IP-Adresse.</p>
-<p>Erstellt von Saheel Khirodkar, M.Sc. Transportation Systems, TU München (privates Projekt). ${link('repo', 'Quellcode und Kontakt auf GitHub')}, MIT-Lizenz.</p>`,
+<p>Erstellt von <a href="https://saheelism.github.io/">Saheel Khirodkar</a>, M.Sc. Transportation Systems, TU München (privates Projekt). ${link('repo', 'Quellcode und Kontakt auf GitHub')}, MIT-Lizenz.</p>`,
   toResults: 'Zu den Ergebnissen', spacesShort: 'Stellplätze', tripsShort: 'Wege am Tag', klassShort: 'ÖPNV-Klasse',
 };
 export const T = { en, de };
